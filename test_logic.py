@@ -49,4 +49,27 @@ held.add(42); time.sleep(.9); check("never goes dark while a key is held", light
 held.clear(); time.sleep(.8); check("dark once the key is released", light() == "4")
 open(sb.BL_POWER, "w").write("0"); time.sleep(.35)
 check("recovers if something else lights the screen", not b.dark)
+
+# AMD graphics: brightness is used instead of the on/off switch.
+amd = d + "/amdgpu_bl1"; os.mkdir(amd)
+put = lambda n, v: open(f"{amd}/{n}", "w").write(v)
+level = lambda: open(amd + "/brightness").read()
+put("bl_power", "0"); put("brightness", "400"); put("max_brightness", "1000")
+sb.select.select = lambda *a: time.sleep(60) or ([], [], [])  # park the old timer
+time.sleep(.5)
+sb.BL_POWER, sb.SAVED_LEVEL = amd + "/bl_power", d + "/saved"
+sb.DARK_FLAG = d + "/dark"
+sb.set_light(sb.LIGHT_OFF)
+check("AMD: dims to zero", level() == "0" and sb.get_light() == sb.LIGHT_OFF)
+check("AMD: asks for the black window", os.path.exists(sb.DARK_FLAG))
+sb.set_light(sb.LIGHT_OFF); sb.set_light(sb.LIGHT_ON)
+check("AMD: old brightness comes back", level() == "400" and sb.get_light() == sb.LIGHT_ON)
+check("AMD: black window goes away", not os.path.exists(sb.DARK_FLAG))
+put("brightness", "700"); sb.set_light(sb.LIGHT_ON)
+check("AMD: lighting a lit screen keeps its level", level() == "700")
+sb.set_light(sb.LIGHT_OFF); sb.saved_level = None; sb.set_light(sb.LIGHT_ON)
+check("AMD: level survives a crash", level() == "700")
+put("brightness", "0"); sb.saved_level = None; os.remove(sb.SAVED_LEVEL); sb.set_light(sb.LIGHT_ON)
+check("AMD: full brightness if no level was saved", level() == "1000")
+check("AMD: on/off switch is left alone", open(amd + "/bl_power").read() == "0")
 print("failures:", fails); sys.exit(bool(fails))

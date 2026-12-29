@@ -64,6 +64,7 @@ uninstall() {
   sudo bash -s "$RULE" <<'ROOT'
 systemctl disable --now screen-blank.service 2>/dev/null
 rm -f "$1" /etc/systemd/system/screen-blank.service /usr/local/bin/screen-blank
+rm -rf /run/screen-blank
 systemctl daemon-reload
 ROOT
   ! has_kde || kde_timers_back
@@ -74,7 +75,7 @@ ROOT
 }
 
 install_all() {
-  local here answer was_installed=no was_running=no
+  local here answer cover= was_installed=no was_running=no
 
   command -v systemctl >/dev/null || stop "This needs a Linux system that uses systemd."
   [ -x /usr/bin/python3 ] || stop "Please install Python 3 first."
@@ -100,9 +101,15 @@ install_all() {
   [ $was_running = no ] || sudo systemctl stop screen-blank.service
   sleep 2
   answer=n
+  # AMD screens can only be dimmed, so the tray program turns the picture off as well.
+  if compgen -G "/sys/class/backlight/amdgpu_bl*" >/dev/null; then
+    /usr/bin/python3 "$here/tray.py" test || echo "Without it, a faint picture will remain." &
+    cover=$!
+  fi
   if sudo /usr/bin/python3 -I "$here/screen-blank.py" test; then
+    [ -z "$cover" ] || wait "$cover" || true
     # The keyboard, even when this script itself arrives through a pipe.
-    read -rp "Did the screen go fully black and come back? [y/N] " answer </dev/tty || answer=n
+    read -rp "Did the screen go dark enough and come back? [y/N] " answer </dev/tty || answer=n
   fi
   case "$answer" in
     y|Y|yes|Yes|YES) ;;

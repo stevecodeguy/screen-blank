@@ -4,6 +4,9 @@
 Only the backlight is switched. The desktop keeps drawing, so programs that
 take screenshots or test web pages are not affected.
 
+AMD graphics ignore that switch. There the brightness is set to zero, and
+tray.py has KDE power the screen off, which can affect such programs.
+
 Screen lit:  any key, mouse or touchpad use restarts the countdown.
 Screen dark: only mouse/touchpad movement or the spacebar lights it again.
              Keyboards are held back while dark, so blind typing (and the
@@ -31,6 +34,14 @@ BL_POWER = None  # the screen light's switch; find_backlight() fills this in
 PROC_DEVICES = "/proc/bus/input/devices"
 DEV_DIR = "/dev/input"
 
+# AMD graphics ignore the on/off switch, so there the brightness is set to zero
+# instead. The old level is also kept in a file, so that "light-on" can put it
+# back after a crash. The service creates this folder.
+SAVED_LEVEL = "/run/screen-blank/brightness"
+saved_level = None
+# Exists while dimmed: tells the tray program to cover the screen in black.
+DARK_FLAG = "/run/screen-blank/dark"
+
 LIGHT_ON, LIGHT_OFF = "0", "4"
 EV_KEY, EV_REL, EV_ABS = 1, 2, 3
 KEY_SPACE, BTN_TOUCH = 57, 0x14A
@@ -50,14 +61,70 @@ def find_backlight():
         r"-(eDP|LVDS|DSI)-", os.path.realpath(path)))
 
 
-def set_light(value):
-    with open(BL_POWER, "w") as f:
+def read_text(path):
+    with open(path) as f:
+        return f.read().strip()
+
+
+def write_text(path, value):
+    with open(path, "w") as f:
         f.write(value)
 
 
+def uses_brightness():
+    return os.path.basename(os.path.dirname(BL_POWER)).startswith("amdgpu_bl")
+
+
+def beside_switch(name):
+    return os.path.join(os.path.dirname(BL_POWER), name)
+
+
+def set_light(value):
+    if uses_brightness():
+        dim() if value == LIGHT_OFF else undim()
+    else:
+        write_text(BL_POWER, value)
+
+
 def get_light():
-    with open(BL_POWER) as f:
-        return f.read().strip()
+    if uses_brightness():
+        return LIGHT_OFF if read_text(beside_switch("brightness")) == "0" else LIGHT_ON
+    return read_text(BL_POWER)
+
+
+def dim():
+    global saved_level
+    level = read_text(beside_switch("brightness"))
+    if level != "0":
+        saved_level = level
+        try:
+            write_text(SAVED_LEVEL, level)
+        except OSError:
+            pass  # no folder when run by hand; the copy in memory still works
+    write_text(beside_switch("brightness"), "0")
+    try:
+        write_text(DARK_FLAG, "")
+    except OSError:
+        pass
+
+
+def undim():
+    try:
+        os.remove(DARK_FLAG)
+    except OSError:
+        pass
+    # Already lit: leave the level alone, someone may have just changed it.
+    if get_light() == LIGHT_ON:
+        return
+    level = saved_level
+    if level is None:
+        try:
+            level = read_text(SAVED_LEVEL)
+        except OSError:
+            pass
+    if not (level and level.isdigit() and int(level)):
+        level = read_text(beside_switch("max_brightness"))
+    write_text(beside_switch("brightness"), level)
 
 
 def grab(fd, on):

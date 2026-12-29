@@ -44,12 +44,19 @@ curl -fsSL https://raw.githubusercontent.com/stevecodeguy/screen-blank/main/inst
 - For the tray icon: KDE Plasma and PyGObject (`python-gobject` on Arch,
   `python3-gi` on Debian and Ubuntu). The timer works without it.
 
-So far it has only been used on one laptop: Intel graphics, CachyOS, KDE Plasma 6
-on Wayland. The installer's screen test is there to catch laptops where it
+So far it has only been used on two laptops, one with Intel graphics and one with
+AMD, both on CachyOS with KDE Plasma 6 on Wayland. The installer's screen test is there to catch laptops where it
 doesn't work.
 
 ## Good to know
 
+- **On AMD graphics it dims instead of switching off.** Those screens ignore the
+  on/off switch, so brightness is set to zero and the tray program has KDE
+  power the screen off. With a second monitor plugged in, the laptop screen is
+  covered with a black window instead, which can leave a faint glow. This needs
+  KDE and `gtk4-layer-shell`; without them a faint picture remains. Your old
+  brightness comes back when the screen wakes. Screenshots and browser tests may
+  not work while the screen is dark.
 - **It does not lock your computer.** Anyone who moves the mouse sees your desktop.
 - **It goes dark during videos too**, since you aren't touching anything. Turn it
   off from the tray icon while you watch.

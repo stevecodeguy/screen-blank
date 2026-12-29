@@ -5,6 +5,9 @@ Description=Turn off the screen light after a few idle seconds
 ExecStart=/usr/bin/python3 -I /usr/local/bin/screen-blank
 # Always light the screen again when this stops, even after a crash.
 ExecStopPost=/usr/bin/python3 -I /usr/local/bin/screen-blank light-on
+# Remembers the brightness while dark (AMD graphics only).
+RuntimeDirectory=screen-blank
+RuntimeDirectoryPreserve=yes
 Restart=on-failure
 RestartSec=5
 # It can see key presses, so it gets no network and no access to home folders.
