@@ -74,3 +74,7 @@ python3 test_logic.py
 ```
 
 This uses pretend devices, so it needs no root and leaves your screen alone.
+
+## Licence
+
+[MIT](LICENSE): use it, change it and share it freely.
